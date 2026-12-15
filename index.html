@@ -1,1 +1,908 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Gram Animals</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07060f; --panel: #0e0c1d; --line: #3a3560;
+    --text: #e6e4ff; --hint: #8f8bbf;
+    --cyan: #00f0ff; --pink: #ff3df2; --lime: #b6ff3d;
+    --common: #8f8bbf; --rare: #00f0ff; --epic: #b47bff; --legendary: #ffd36b; --ultra: #ff3d6e;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; padding: 16px 16px 92px; color: var(--text);
+    font: 10px/1.7 "Press Start 2P", monospace;
+    background-color: var(--bg);
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px);
+    min-height: 100vh;
+  }
+  svg.px { shape-rendering: crispEdges; display: block; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 12px; color: var(--pink); text-shadow: 0 0 8px var(--pink), 2px 2px 0 #4a0a48; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 2px solid var(--c, var(--cyan)); color: var(--c, var(--cyan)); padding: 4px 6px;
+          box-shadow: 0 0 8px color-mix(in srgb, var(--c, var(--cyan)) 50%, transparent); }
+  .res { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .res span { border: 2px solid var(--line); padding: 3px 6px; color: var(--hint); }
+  h2 { font-size: 10px; font-weight: 400; margin: 18px 0 10px; color: var(--cyan); text-shadow: 0 0 6px var(--cyan); }
+  .panel { border: 3px solid var(--cyan); background: var(--panel); padding: 14px;
+           box-shadow: 0 0 16px rgba(0,240,255,.45), inset 0 0 12px rgba(0,240,255,.15), 4px 4px 0 var(--pink); }
+  .eggs { display: flex; gap: 14px; align-items: flex-end; margin: 4px 0 12px; }
+  .hint { color: var(--hint); }
+  button {
+    font: inherit; border: 0; cursor: pointer; padding: 12px; color: var(--bg);
+    background: var(--cyan); box-shadow: inset -4px -4px 0 #0090a0, 0 0 14px var(--cyan);
+  }
+  button:active { transform: translate(2px, 2px); }
+  button:disabled { background: var(--line); color: var(--hint); box-shadow: none; cursor: default; transform: none; }
+  .wide { width: 100%; margin-top: 12px; }
+  .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .slot { border: 3px solid var(--line); background: var(--panel); padding: 12px; min-height: 150px;
+          display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+  .slot.ready { border-color: var(--lime); box-shadow: 0 0 14px rgba(182,255,61,.5); }
+  .slot.ready .label { color: var(--lime); }
+  .slot.ready button { background: var(--lime); box-shadow: inset -3px -3px 0 #6a9a1a; font-size: 9px; padding: 9px 8px; }
+  .slot.ready svg { animation: wobble .8s steps(2) infinite; }
+  @keyframes wobble { 0% { transform: rotate(-8deg) } 100% { transform: rotate(8deg) } }
+  .bar { width: 100%; display: flex; gap: 2px; height: 8px; }
+  .bar i { flex: 1; background: #1c1a33; }
+  .bar i.on { background: var(--pink); box-shadow: 0 0 6px var(--pink); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .creature { border: 3px solid var(--r); background: var(--panel); padding: 10px 6px; text-align: center; cursor: pointer;
+              box-shadow: 0 0 10px color-mix(in srgb, var(--r) 45%, transparent); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .creature .name { font-size: 8px; line-height: 1.5; }
+  .creature .meta { font-size: 8px; color: var(--hint); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 2px solid var(--line); }
+  nav button { background: transparent; color: var(--hint); border: 3px solid var(--line); box-shadow: none; }
+  nav button.on { background: var(--pink); color: var(--bg); border-color: var(--pink); box-shadow: 0 0 12px var(--pink); }
+  nav { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  nav button { padding: 12px 2px; font-size: 8px; }
+  .field { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .plot { border: 3px solid var(--r, var(--line)); background: var(--panel); padding: 10px; min-height: 170px;
+          display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; cursor: pointer;
+          box-shadow: 0 0 10px color-mix(in srgb, var(--r, transparent) 40%, transparent); font: inherit; color: inherit; }
+  .plot.empty { border-style: dashed; color: var(--hint); box-shadow: none; }
+  .plot .name { font-size: 8px; line-height: 1.5; }
+  .plot .meta { font-size: 8px; color: var(--hint); }
+  .plot .got { color: var(--lime); }
+  .plot .full { color: var(--pink); }
+  .totals { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 12px; }
+  .actions { display: grid; gap: 8px; width: 100%; }
+  .actions button { font-size: 9px; }
+  button.alt { background: transparent; color: var(--cyan); border: 3px solid var(--cyan); box-shadow: none; }
+  .pick { display: flex; flex-direction: column; gap: 8px; width: 100%; max-height: 60vh; overflow-y: auto; }
+  .pick button { display: flex; align-items: center; gap: 10px; text-align: left; background: var(--panel);
+                 color: var(--text); border: 3px solid var(--r); box-shadow: none; padding: 8px; font-size: 8px; }
+  .hidden { display: none !important; }
+  .toast { position: fixed; left: 16px; right: 16px; top: 16px; z-index: 10; padding: 12px; background: var(--panel);
+           border: 3px solid var(--pink); box-shadow: 0 0 14px var(--pink); transition: opacity .3s; }
+  .modal { position: fixed; inset: 0; z-index: 20; background: rgba(7,6,15,.85); display: flex; align-items: center;
+           justify-content: center; padding: 24px; }
+  .modal .panel { max-width: 320px; width: 100%; text-align: center; border-color: var(--r);
+                  box-shadow: 0 0 24px var(--r), 4px 4px 0 var(--pink); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .rarity { color: var(--r); text-shadow: 0 0 6px var(--r); }
+  .lots { display: flex; flex-direction: column; gap: 10px; }
+  .lot { display: flex; align-items: center; gap: 10px; border: 3px solid var(--r, var(--line)); background: var(--panel); padding: 8px;
+         box-shadow: 0 0 8px color-mix(in srgb, var(--r, transparent) 40%, transparent); }
+  .lot .info { flex: 1; min-width: 0; font-size: 8px; line-height: 1.6; }
+  .lot .info .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lot .price { color: var(--legendary); }
+  .lot button { font-size: 8px; padding: 10px 8px; flex-shrink: 0; }
+  .seg { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 6px; margin-bottom: 8px; }
+  .seg button { background: transparent; color: var(--hint); border: 2px solid var(--line); box-shadow: none; padding: 8px 2px; font-size: 8px; }
+  .seg button.on { color: var(--bg); background: var(--cyan); border-color: var(--cyan); }
+  input { font: inherit; width: 100%; background: var(--bg); color: var(--text); border: 3px solid var(--line); padding: 10px; border-radius: 0; }
+  input:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  label.f { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; }
+  .fund { border: 3px solid var(--legendary); color: var(--legendary); padding: 10px; width: 100%; text-shadow: 0 0 6px var(--legendary);
+          box-shadow: 0 0 12px rgba(255,211,107,.4); }
+  .pack { display: flex; justify-content: space-between; align-items: center; width: 100%; background: var(--panel); color: var(--lime);
+          border: 3px solid var(--lime); box-shadow: 0 0 10px rgba(182,255,61,.4); }
+  .pack b { color: var(--legendary); font-weight: 400; }
+  .chip.gem { cursor: pointer; font: inherit; }
+  .slot .speed { font-size: 8px; padding: 8px 6px; background: var(--lime); box-shadow: inset -3px -3px 0 #6a9a1a; }
+  .shiny { filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 10px var(--legendary)); }
+</style>
+</head>
+<body>
 
+<div class="top">
+  <h1>GRAM ANIMALS</h1>
+  <div class="chips" id="money"></div>
+</div>
+<div class="res" id="res"></div>
+
+<section id="tab-nest">
+  <h2 id="eggs-title">ЯЙЦА</h2>
+  <div class="panel">
+    <div class="eggs" id="eggs"></div>
+    <div class="hint" id="egg-timer"></div>
+    <button class="wide" id="incubate-btn">&gt; В ИНКУБАТОР</button>
+    <button class="wide alt" id="buy-egg-btn">+1 ЯЙЦО ◆20</button>
+  </div>
+
+  <h2>ИНКУБАТОР</h2>
+  <div class="slots" id="slots"></div>
+</section>
+
+<section id="tab-field" class="hidden">
+  <h2 id="field-title">ФЕРМА</h2>
+  <div class="panel">
+    <div class="hint">НАКОПЛЕНО:</div>
+    <div class="totals" id="totals"></div>
+    <button class="wide" id="collect-btn">&gt; СОБРАТЬ ВСЁ</button>
+    <div class="hint" style="margin-top: 10px" id="storage-hint"></div>
+  </div>
+  <h2>ЗАГОНЫ</h2>
+  <div class="field" id="field"></div>
+</section>
+
+<section id="tab-collection" class="hidden">
+  <h2 id="col-title">КОЛЛЕКЦИЯ</h2>
+  <div class="grid" id="collection"></div>
+</section>
+
+<section id="tab-market" class="hidden">
+  <h2>РЫНОК</h2>
+  <div class="seg" id="mk-kind"><button data-v="all" class="on">ВСЁ</button><button data-v="creature">ЗВЕРИ</button><button data-v="resource">РЕСУРСЫ</button></div>
+  <div class="seg" id="mk-sort"><button data-v="new" class="on">НОВЫЕ</button><button data-v="cheap">ДЕШЕВЛЕ</button><button data-v="mine">МОИ</button></div>
+  <div class="hint" id="mk-hint" style="margin: 4px 0 10px"></div>
+  <div class="lots" id="lots"></div>
+  <button class="wide alt" id="sell-res-btn">+ ПРОДАТЬ РЕСУРС</button>
+</section>
+
+<nav>
+  <button class="on" data-tab="nest">ГНЕЗДО</button>
+  <button data-tab="field">ФЕРМА</button>
+  <button data-tab="collection">ЗВЕРИ</button>
+  <button data-tab="market">РЫНОК</button>
+</nav>
+
+<script>
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand();
+tg?.setHeaderColor?.("#07060f"); tg?.setBackgroundColor?.("#07060f");
+
+// ---------- пиксельные спрайты ----------
+const EGG = "M3 0h2v1h1v2h1v4h-1v2h-1v1H3V9H2V7H1V3h1V1h1z";
+function eggSvg(size, fill, extra = "", glow = "") {
+  const style = glow ? `style="filter: drop-shadow(0 0 5px ${glow})"` : "";
+  return `<svg class="px" width="${size * 0.8}" height="${size}" viewBox="0 0 8 10" aria-hidden="true" ${style}>
+    <path d="${EGG}" ${fill === "empty" ? 'fill="none" stroke="#3a3560" stroke-width=".5"' : `fill="${fill}"`}/>${extra}</svg>`;
+}
+const EGG_SPOTS = '<path d="M3 2h1v1H3zM2 4h1v1H2z" fill="#ffc6fb"/><path d="M2 6h4v1H2z" fill="#7a1a77"/>';
+const EGG_CRACK = '<path d="M1 4h1v1h1V4h1v1h1V4h1v1h1v1H1z" fill="#07060f"/>';
+
+// Один силуэт на стихию (12×10 пикселей); цвета — от стихии
+const SPRITES = {
+  fire:  { body: "#ff7a2f", belly: "#ffe8d6", ear: "#ffd36b",
+           shape: "M0 0h2v1h1v1h6V1h1V0h2v5h-1v2h-1v1H8v1H4V8H3V7H2V5H0z",
+           extra: '<path d="M1 1h1v2H1zM10 1h1v2h-1z" fill="#ffd36b"/><path d="M2 5h2v1h1v1h2V6h1V5h2v2H9v1H8v1H4V8H3V7H2z" fill="#ffe8d6"/>',
+           eyes: "M3 4h1v1H3zM8 4h1v1H8z", mouth: "M5 7h2v1H5z" },
+  water: { body: "#2f8fff",
+           shape: "M3 2h5v1h1v1h1V3h2v5h-2V7H9v1H8v1H3V8H2V7H1V4h1V3h1z",
+           extra: '<path d="M3 7h5v1H3z" fill="#9fd0ff"/>',
+           eyes: "M3 4h1v1H3z", mouth: "M1 5h1v1H1z" },
+  earth: { body: "#a0785a",
+           shape: "M3 1h6v1h1v2h1v5H1V4h1V2h1z",
+           extra: '<path d="M4 7h4v1H4zM2 8h1v1H2zM9 8h1v1H9z" fill="#6b4c36"/>',
+           eyes: "M4 4h1v1H4zM7 4h1v1H7z", mouth: "M5 6h2v1H5z" },
+  air:   { body: "#e6e4ff",
+           shape: "M4 1h3v1h1v1h1v1h2v1h1v1h-2v1H8v1H7v1H4V8H3V7H2V6H0V5h2V3h1V2h1z",
+           extra: '<path d="M8 4h1v1H8z" fill="#ffd36b"/><path d="M3 5h3v1H3z" fill="#b6c4ff"/>',
+           eyes: "M5 3h1v1H5z", mouth: "M9 4h2v1H9z" },
+};
+
+function creatureSvg(c, size = 72) {
+  const s = SPRITES[c.element] || SPRITES.fire;
+  const glow = `var(--${c.rarity})`;
+  return `<svg class="px ${c.traits?.shiny ? "shiny" : ""}" width="${size}" height="${size * 10 / 12}" viewBox="0 0 12 10"
+      role="img" aria-label="${c.name.replace(/"/g, "")}" style="filter: drop-shadow(0 0 5px ${glow})">
+    <path d="${s.shape}" fill="${s.body}"/>${s.extra}
+    <path d="${s.eyes}" fill="#07060f"/>
+    <path d="${s.mouth}" fill="#07060f"/></svg>`;
+}
+
+const RARITY_RU = { common: "ОБЫЧНОЕ", rare: "РЕДКОЕ", epic: "ЭПИЧЕСКОЕ", legendary: "ЛЕГЕНДАРНОЕ", ultra: "УЛЬТРА-РЕДКОЕ" };
+
+// ---------- API ----------
+let state = null, tick = null;
+
+// Подпись Telegram: берём из скрипта Telegram, а если он не загрузился (сеть режет telegram.org) —
+// читаем из адресной строки, куда Telegram кладёт её сам (#tgWebAppData=...)
+function getInitData() {
+  let d = tg?.initData || "";
+  if (!d) {
+    try { d = new URLSearchParams(location.hash.slice(1)).get("tgWebAppData") || ""; } catch (e) { }
+  }
+  try {
+    if (d) sessionStorage.setItem("gram_init", d);
+    else d = sessionStorage.getItem("gram_init") || "";
+  } catch (e) { }
+  return d;
+}
+
+// Если страница лежит на хостинге (GitHub Pages), адрес данных приходит в ?api=..., иначе данные на том же адресе
+let API_BASE = new URLSearchParams(location.search).get("api") || "";
+try {
+  if (API_BASE) sessionStorage.setItem("gram_api", API_BASE);
+  else API_BASE = sessionStorage.getItem("gram_api") || "";
+} catch (e) { }
+API_BASE = API_BASE.replace(/\/+$/, "");
+
+async function api(path, method = "GET", body = null) {
+  const initData = getInitData();
+  if (!initData) throw new Error("ОТКРОЙ ИГРУ КНОПКОЙ «ИГРАТЬ» В БОТЕ");
+  const headers = { "X-Init-Data": initData, "X-Pinggy-No-Screen": "true" };
+  if (body) headers["Content-Type"] = "application/json";
+  const res = await fetch(API_BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new Error("ПЕРЕЗАЙДИ В ИГРУ ЧЕРЕЗ БОТА (/start)");
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Ошибка сервера");
+  return data;
+}
+
+function toast(text) {
+  const el = document.createElement("div");
+  el.className = "toast"; el.textContent = text;
+  document.body.append(el);
+  setTimeout(() => { el.style.opacity = 0; setTimeout(() => el.remove(), 300); }, 2500);
+}
+
+const pad = n => String(n).padStart(2, "0");
+function fmt(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return h ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+// ---------- отрисовка ----------
+function renderTop() {
+  document.getElementById("money").innerHTML =
+    `<span class="chip">${state.coins}</span><button class="chip gem" style="--c: var(--lime); background: transparent" onclick="openShop()">◆${state.gems} +</button>`;
+  const r = state.resources || {};
+  document.getElementById("res").innerHTML =
+    `<span>ОГОНЬ ${r.fire || 0}</span><span>ВОДА ${r.water || 0}</span>` +
+    `<span>ЗЕМЛЯ ${r.earth || 0}</span><span>ВОЗДУХ ${r.air || 0}</span>`;
+}
+
+function renderFarm() {
+  const eggs = state.eggs_ready;
+  document.getElementById("eggs-title").textContent = `ЯЙЦА ${eggs}/${state.egg_cap}`;
+  let html = "";
+  for (let i = 0; i < state.egg_cap; i++)
+    html += i < eggs ? eggSvg(40, "#ff3df2", EGG_SPOTS, "#ff3df2") : eggSvg(40, "empty");
+  document.getElementById("eggs").innerHTML = html;
+  document.getElementById("egg-timer").textContent = state.next_egg_in === null
+    ? "> ЗАПАС ПОЛОН"
+    : `> СЛЕД. ЯЙЦО ${fmt(state.next_egg_in)}`;
+  const free = state.incubator_slots - state.incubator.length;
+  document.getElementById("incubate-btn").disabled = eggs === 0 || free === 0;
+  const be = document.getElementById("buy-egg-btn");
+  be.textContent = `+1 ЯЙЦО ◆${SHOP.extra_egg_gems}`;
+  be.disabled = state.gems < SHOP.extra_egg_gems;
+
+  const slots = document.getElementById("slots");
+  slots.innerHTML = "";
+  for (let i = 0; i < state.incubator_slots; i++) {
+    const s = state.incubator[i];
+    const el = document.createElement("div");
+    el.className = "slot";
+    if (!s) {
+      el.innerHTML = `${eggSvg(50, "empty")}<div class="hint">ПУСТО</div>`;
+    } else if (s.seconds_left > 0) {
+      const total = s.total || s.seconds_left;
+      const done = Math.round((1 - s.seconds_left / total) * 8);
+      el.innerHTML = `${eggSvg(50, "#6a64a8")}<div class="hint">${fmt(s.seconds_left)}</div>
+        <div class="bar">${Array.from({ length: 8 }, (_, k) => `<i class="${k < done ? "on" : ""}"></i>`).join("")}</div>`;
+      const sp = document.createElement("button");
+      sp.className = "speed"; sp.textContent = `УСКОРИТЬ ◆${SHOP.speedup_gems}`;
+      sp.onclick = () => gemAction(`/api/incubator/${s.id}/speedup`, sp);
+      el.append(sp);
+    } else {
+      el.className = "slot ready";
+      el.innerHTML = `${eggSvg(50, "#b6ff3d", EGG_CRACK, "#b6ff3d")}<div class="label">ГОТОВО!</div>`;
+      const b = document.createElement("button");
+      b.textContent = "ВЫЛУПИТЬ";
+      b.onclick = () => hatch(s.id, b);
+      el.append(b);
+    }
+    slots.append(el);
+  }
+}
+
+function startTicker() {
+  clearInterval(tick);
+  tick = setInterval(() => {
+    let reload = false;
+    for (const s of state.incubator) if (s.seconds_left > 0 && --s.seconds_left === 0) reload = true;
+    if (state.next_egg_in !== null && --state.next_egg_in <= 0) reload = true;
+    reload ? load() : renderFarm();
+  }, 1000);
+}
+
+function applyState(data) {
+  state = { ...state, ...data };
+  // Запоминаем полное время инкубации, чтобы рисовать полоску прогресса
+  const hatch = state.hatch_seconds || 1800;
+  for (const s of state.incubator) s.total = Math.max(s.seconds_left, hatch);
+}
+
+async function load() {
+  try {
+    applyState(await api("/api/me"));
+    renderTop(); renderFarm(); startTicker();
+  } catch (e) { toast(e.message); }
+}
+
+async function incubate() {
+  const b = document.getElementById("incubate-btn");
+  b.disabled = true;
+  try {
+    applyState(await api("/api/incubate", "POST"));
+    tg?.HapticFeedback?.impactOccurred("light");
+    renderFarm();
+  } catch (e) { toast(e.message); renderFarm(); }
+}
+
+async function hatch(slotId, btn) {
+  btn.disabled = true;
+  try {
+    const res = await api(`/api/hatch/${slotId}`, "POST");
+    tg?.HapticFeedback?.notificationOccurred("success");
+    showCreature(res.creature);
+    await load();
+  } catch (e) { toast(e.message); btn.disabled = false; }
+}
+
+function showCreature(c, withActions = false) {
+  const m = document.createElement("div");
+  m.className = "modal";
+  m.style.setProperty("--r", `var(--${c.rarity})`);
+  const serial = c.serial_no ? `<div class="hint">#${c.serial_no}/${c.supply_limit}</div>` : "";
+  const traits = `${c.traits.color}, ${c.traits.size}${c.traits.shiny ? ", СИЯЮЩИЙ" : ""}`;
+  m.innerHTML = `<div class="panel">
+      <div class="rarity">${RARITY_RU[c.rarity]}</div>
+      ${creatureSvg(c, 120)}
+      <div class="name"></div>
+      ${serial}
+      <div class="hint traits"></div>
+      <div class="hint">${c.output}/Ч</div>
+      <div class="actions"></div></div>`;
+  m.querySelector(".name").textContent = c.name.toUpperCase();
+  m.querySelector(".traits").textContent = traits.toUpperCase();
+  const actions = m.querySelector(".actions");
+  const add = (text, cls, fn) => {
+    const b = document.createElement("button");
+    b.textContent = text; if (cls) b.className = cls;
+    b.onclick = fn; actions.append(b); return b;
+  };
+  if (withActions) {
+    const res = (state?.resources || {})[c.element] || 0;
+    if (c.next_feed_cost == null) {
+      add("МАКС. УРОВЕНЬ", "", null).disabled = true;
+    } else {
+      const fb = add(`КОРМИТЬ → УР.${c.level + 1} (${c.next_feed_cost} ${ELEMENT_RU[c.element]})`, "", () => feed(c, m, fb));
+      fb.disabled = res < c.next_feed_cost;
+    }
+    if (c.listed) {
+      add("НА РЫНКЕ — СНЯТЬ ВО ВКЛАДКЕ РЫНОК", "", null).disabled = true;
+      add("ЗАКРЫТЬ", "alt", () => m.remove());
+      m.onclick = e => { if (e.target === m) m.remove(); };
+      document.body.append(m);
+      return;
+    }
+    if (c.level < BREED_MIN_LEVEL) add(`СКРЕЩИВАНИЕ С УР.${BREED_MIN_LEVEL}`, "", null).disabled = true;
+    else if (c.resting_seconds > 0) add(`ОТДЫХАЕТ ${fmt(c.resting_seconds)}`, "", null).disabled = true;
+    else add("СКРЕСТИТЬ", "", () => { m.remove(); openBreedPicker(c); }).style.background = "var(--pink)";
+    if (c.on_farm) add("СНЯТЬ С ФЕРМЫ", "alt", () => { m.remove(); farmAction(c.id, "remove"); });
+    else {
+      add("НА ФЕРМУ", "alt", () => { m.remove(); farmAction(c.id, "place"); });
+      add("ПРОДАТЬ", "alt", () => { m.remove(); openSellCreature(c); }).style.cssText = "color: var(--legendary); border-color: var(--legendary)";
+    }
+  }
+  add(withActions ? "ЗАКРЫТЬ" : "ЗАБРАТЬ", withActions ? "alt" : "", () => m.remove());
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  document.body.append(m);
+}
+
+// ---------- скрещивание ----------
+const BREED_MIN_LEVEL = 5;
+const COST_NAME = { coins: "МОНЕТ", fire: "ОГНЯ", water: "ВОДЫ", earth: "ЗЕМЛИ", air: "ВОЗДУХА" };
+
+function modalShell(color, title) {
+  const m = document.createElement("div");
+  m.className = "modal";
+  m.style.setProperty("--r", color);
+  m.innerHTML = `<div class="panel"><div class="rarity"></div><div class="body" style="width: 100%; display: flex; flex-direction: column; gap: 10px; align-items: center"></div></div>`;
+  m.querySelector(".rarity").textContent = title;
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  document.body.append(m);
+  return [m, m.querySelector(".body")];
+}
+
+async function openBreedPicker(a) {
+  try {
+    const data = await api("/api/collection");
+    const partners = data.creatures.filter(c => c.id !== a.id && !c.listed && c.level >= BREED_MIN_LEVEL && !(c.resting_seconds > 0));
+    const [m, body] = modalShell("var(--pink)", "ПАРА ДЛЯ СКРЕЩИВАНИЯ");
+    const list = document.createElement("div");
+    list.className = "pick";
+    if (!partners.length) list.innerHTML = `<p class="hint">НУЖНО ЕЩЁ ОДНО СУЩЕСТВО ${BREED_MIN_LEVEL}+ УРОВНЯ, КОТОРОЕ НЕ ОТДЫХАЕТ</p>`;
+    for (const c of partners) {
+      const b = document.createElement("button");
+      b.style.setProperty("--r", `var(--${c.rarity})`);
+      b.innerHTML = `${creatureSvg(c, 40)}<div><div class="n"></div><div class="hint">УР.${c.level} · ${RARITY_RU[c.rarity]}</div></div>`;
+      b.querySelector(".n").textContent = c.name.toUpperCase();
+      b.onclick = () => { m.remove(); openBreedPreview(a, c); };
+      list.append(b);
+    }
+    body.append(list);
+    const close = document.createElement("button");
+    close.className = "wide alt"; close.textContent = "ОТМЕНА";
+    close.onclick = () => m.remove();
+    body.append(close);
+  } catch (e) { toast(e.message); }
+}
+
+async function openBreedPreview(a, b) {
+  try {
+    const p = await api(`/api/breed/preview?a=${a.id}&b=${b.id}`);
+    const [m, body] = modalShell("var(--pink)", "СКРЕЩИВАНИЕ");
+    body.innerHTML = `<div style="display: flex; align-items: center; gap: 10px">${creatureSvg(a, 60)}<span style="color: var(--pink)">+</span>${creatureSvg(b, 60)}</div>`;
+    const ORDER = ["common", "rare", "epic", "legendary", "ultra"];
+    const lines = [[p.floor, p.floor_chance], ...Object.entries(p.odds)]
+      .sort((x, y) => ORDER.indexOf(x[0]) - ORDER.indexOf(y[0]))
+      .map(([r, v]) => `<div style="color: var(--${r})">${RARITY_RU[r]}: ${v}%</div>`);
+    const cost = Object.entries(p.cost).map(([k, v]) => `${v} ${COST_NAME[k]}`).join(", ");
+    const info = document.createElement("div");
+    info.style.cssText = "width: 100%; display: flex; flex-direction: column; gap: 4px; text-align: left";
+    info.innerHTML = `<div class="hint">ШАНСЫ:</div>${lines.join("")}<div class="hint" style="margin-top: 8px">ЦЕНА: ${cost}</div>
+      <div class="hint">РОДИТЕЛИ ОТДОХНУТ ${p.odds.ultra ? "7 ДНЕЙ" : "24 Ч"}</div>`;
+    body.append(info);
+    const go = document.createElement("button");
+    go.className = "wide"; go.textContent = "> СКРЕСТИТЬ";
+    go.style.background = "var(--pink)";
+    go.onclick = async () => {
+      go.disabled = true;
+      try {
+        const res = await api("/api/breed", "POST", { a: a.id, b: b.id });
+        m.remove();
+        tg?.HapticFeedback?.notificationOccurred("success");
+        showCreature(res.creature);
+        load();
+        if (currentTab === "collection") loadCollection();
+      } catch (e) { toast(e.message); go.disabled = false; }
+    };
+    const close = document.createElement("button");
+    close.className = "wide alt"; close.textContent = "ОТМЕНА";
+    close.onclick = () => m.remove();
+    body.append(go, close);
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- ферма ----------
+const ELEMENT_RU = { fire: "ОГНЯ", water: "ВОДЫ", earth: "ЗЕМЛИ", air: "ВОЗДУХА" };
+const ELEMENT_NAME = { fire: "ОГОНЬ", water: "ВОДА", earth: "ЗЕМЛЯ", air: "ВОЗДУХ" };
+let farmState = null, farmTick = null;
+
+function renderFarmField() {
+  const f = farmState;
+  document.getElementById("field-title").textContent = `ФЕРМА ${f.creatures.length}/${f.slots}`;
+  const tot = f.pending;
+  const any = Object.values(tot).some(v => v > 0);
+  document.getElementById("totals").innerHTML = Object.keys(ELEMENT_NAME)
+    .map(el => `<span style="color: ${tot[el] ? "var(--lime)" : "var(--hint)"}">${ELEMENT_NAME[el]} +${tot[el] || 0}</span>`).join("");
+  document.getElementById("collect-btn").disabled = !any;
+  document.getElementById("storage-hint").textContent = `> СКЛАД КОПИТ ДО ${f.storage_hours} Ч`;
+
+  const field = document.getElementById("field");
+  field.innerHTML = "";
+  for (let i = 0; i < f.slots; i++) {
+    const c = f.creatures[i];
+    const el = document.createElement("button");
+    if (!c) {
+      el.className = "plot empty";
+      el.innerHTML = `<div style="font-size: 20px">+</div><div>ПОСАДИТЬ</div>`;
+      el.onclick = openPicker;
+    } else {
+      el.className = "plot";
+      el.style.setProperty("--r", `var(--${c.rarity})`);
+      const full = c.full_in === 0;
+      el.innerHTML = `${creatureSvg(c, 56)}<div class="name"></div>
+        <div class="meta">УР.${c.level} · ${c.output}/Ч</div>
+        <div class="${full ? "full" : "got"}">+${c.pending}${full ? " ПОЛНО" : ""}</div>`;
+      el.querySelector(".name").textContent = c.name.toUpperCase();
+      el.onclick = () => openCreature(c.id);
+    }
+    field.append(el);
+  }
+}
+
+async function loadFarm() {
+  try {
+    farmState = await api("/api/farm");
+    renderFarmField();
+    clearInterval(farmTick);
+    // Раз в 30 секунд обновляем накопленное
+    farmTick = setInterval(() => { if (currentTab === "field") loadFarm(); }, 30000);
+  } catch (e) { toast(e.message); }
+}
+
+async function collectAll() {
+  const b = document.getElementById("collect-btn");
+  b.disabled = true;
+  try {
+    const res = await api("/api/collect", "POST");
+    farmState = res.farm;
+    tg?.HapticFeedback?.notificationOccurred("success");
+    const got = Object.entries(res.gained).filter(([, v]) => v > 0)
+      .map(([el, v]) => `${ELEMENT_NAME[el]} +${v}`).join("  ");
+    toast(got ? `СОБРАНО: ${got}` : "НЕЧЕГО СОБИРАТЬ");
+    renderFarmField();
+    load();
+  } catch (e) { toast(e.message); renderFarmField(); }
+}
+
+async function farmAction(id, action) {
+  try {
+    const res = await api(`/api/farm/${id}/${action}`, "POST");
+    farmState = res.farm || res;
+    tg?.HapticFeedback?.impactOccurred("light");
+    if (currentTab === "field") renderFarmField();
+    if (currentTab === "collection") loadCollection();
+    load();
+  } catch (e) { toast(e.message); }
+}
+
+async function openCreature(id) {
+  try {
+    const data = await api("/api/collection");
+    const c = data.creatures.find(x => x.id === id);
+    if (c) showCreature(c, true);
+  } catch (e) { toast(e.message); }
+}
+
+async function feed(c, modal, btn) {
+  btn.disabled = true;
+  try {
+    await api(`/api/creature/${c.id}/feed`, "POST");
+    tg?.HapticFeedback?.notificationOccurred("success");
+    modal.remove();
+    await load();
+    toast(`${c.name.toUpperCase()}: УРОВЕНЬ ${c.level + 1}!`);
+    if (currentTab === "field") loadFarm();
+    if (currentTab === "collection") loadCollection();
+    openCreature(c.id);
+  } catch (e) { toast(e.message); btn.disabled = false; }
+}
+
+async function openPicker() {
+  try {
+    const data = await api("/api/collection");
+    const free = data.creatures.filter(c => !c.on_farm && !c.listed);
+    const m = document.createElement("div");
+    m.className = "modal";
+    m.style.setProperty("--r", "var(--cyan)");
+    m.innerHTML = `<div class="panel"><div class="rarity">КОГО ПОСАДИТЬ?</div><div class="pick"></div></div>`;
+    const list = m.querySelector(".pick");
+    if (!free.length) list.innerHTML = `<p class="hint">ВСЕ СУЩЕСТВА УЖЕ НА ФЕРМЕ ИЛИ ИХ ПОКА НЕТ</p>`;
+    for (const c of free) {
+      const b = document.createElement("button");
+      b.style.setProperty("--r", `var(--${c.rarity})`);
+      b.innerHTML = `${creatureSvg(c, 40)}<div><div class="n"></div><div class="hint">УР.${c.level} · ${c.output}/Ч ${ELEMENT_RU[c.element]}</div></div>`;
+      b.querySelector(".n").textContent = c.name.toUpperCase();
+      b.onclick = () => { m.remove(); farmAction(c.id, "place"); };
+      list.append(b);
+    }
+    const close = document.createElement("button");
+    close.className = "wide alt"; close.textContent = "ОТМЕНА";
+    close.onclick = () => m.remove();
+    m.querySelector(".panel").append(close);
+    m.onclick = e => { if (e.target === m) m.remove(); };
+    document.body.append(m);
+  } catch (e) { toast(e.message); }
+}
+
+async function loadCollection() {
+  try {
+    const data = await api("/api/collection");
+    document.getElementById("col-title").textContent =
+      `КОЛЛЕКЦИЯ ${data.species_found}/${data.species_total}`;
+    const grid = document.getElementById("collection");
+    grid.innerHTML = data.creatures.length ? "" : `<p class="hint">ПОКА ПУСТО — ПОЛОЖИ ЯЙЦО В ИНКУБАТОР</p>`;
+    for (const c of data.creatures) {
+      const el = document.createElement("div");
+      el.className = "creature";
+      el.style.setProperty("--r", `var(--${c.rarity})`);
+      el.innerHTML = `${creatureSvg(c, 60)}<div class="name"></div>
+        <div class="meta">УР.${c.level}${c.serial_no ? ` #${c.serial_no}` : ""}${c.on_farm ? " · ФЕРМА" : ""}${c.resting_seconds > 0 ? " · ZZZ" : ""}${c.listed ? " · РЫНОК" : ""}</div>`;
+      el.querySelector(".name").textContent = c.name.toUpperCase();
+      el.onclick = () => showCreature(c, true);
+      grid.append(el);
+    }
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- самоцветы и магазин ----------
+let SHOP = { speedup_gems: 10, extra_egg_gems: 20, packs: [], prize_fund_pct: 20 };
+let RULES = { fee_pct: 5, unlock_days: 7, max_lots: 10, min_creature_price: {}, resource_units_per_coin: 10 };
+
+async function loadRules() {
+  try { RULES = await api("/api/market/rules"); } catch (e) { /* остаются значения по умолчанию */ }
+  try { SHOP = { ...SHOP, ...(await api("/api/shop")) }; if (state) renderFarm(); } catch (e) { }
+}
+
+async function gemAction(path, btn) {
+  btn.disabled = true;
+  try {
+    applyState(await api(path, "POST"));
+    tg?.HapticFeedback?.notificationOccurred("success");
+    await load();
+  } catch (e) {
+    toast(e.message);
+    btn.disabled = false;
+    if (/💎|◆/.test(e.message)) openShop();
+  }
+}
+
+async function openShop() {
+  try { SHOP = { ...SHOP, ...(await api("/api/shop")) }; } catch (e) { }
+  const [m, body] = modalShell("var(--lime)", "САМОЦВЕТЫ");
+  const fund = SHOP.prize_fund;
+  body.innerHTML = `<div class="fund">ПРИЗОВОЙ ФОНД<br>${fund ? fund.stars : 0} ⭐</div>
+    <div class="hint">${SHOP.prize_fund_pct}% С КАЖДОЙ ПОКУПКИ ИДЁТ В ФОНД</div>`;
+  for (const p of SHOP.packs) {
+    const b = document.createElement("button");
+    b.className = "pack";
+    b.innerHTML = `<span>◆ ${p.gems}</span><b>${p.stars} ⭐</b>`;
+    b.onclick = () => buyPack(p, b, m);
+    body.append(b);
+  }
+  const close = document.createElement("button");
+  close.className = "wide alt"; close.textContent = "ЗАКРЫТЬ";
+  close.onclick = () => m.remove();
+  body.append(close);
+}
+
+async function buyPack(pack, btn, modal) {
+  btn.disabled = true;
+  try {
+    const { link } = await api("/api/shop/invoice", "POST", { pack_id: pack.id });
+    if (!tg?.openInvoice) { toast("ОТКРОЙ ИГРУ В TELEGRAM"); btn.disabled = false; return; }
+    tg.openInvoice(link, status => {
+      btn.disabled = false;
+      if (status === "paid") {
+        modal.remove();
+        tg?.HapticFeedback?.notificationOccurred("success");
+        toast(`+${pack.gems} ◆ — СПАСИБО!`);
+        // Самоцветы зачисляет бот после подтверждения от Telegram — даём ему секунду
+        setTimeout(load, 1500);
+      } else if (status === "failed") toast("ОПЛАТА НЕ ПРОШЛА");
+    });
+  } catch (e) { toast(e.message); btn.disabled = false; }
+}
+
+// ---------- рынок ----------
+const ELEMENT_COLOR = { fire: "#ff7a2f", water: "#2f8fff", earth: "#a0785a", air: "#e6e4ff" };
+const CRYSTAL = "M3 0h2v1h1v2h1v3h-1v1h-1v1H3V7H2V6H1V3h1V1h1z";
+let mkKind = "all", mkSort = "new";
+
+function crystalSvg(el, size = 40) {
+  return `<svg class="px" width="${size}" height="${size}" viewBox="0 0 8 8" aria-hidden="true"
+    style="filter: drop-shadow(0 0 4px ${ELEMENT_COLOR[el]})"><path d="${CRYSTAL}" fill="${ELEMENT_COLOR[el]}"/>
+    <path d="M3 1h1v2H3z" fill="#fff" opacity=".7"/></svg>`;
+}
+
+function segInit(id, fn) {
+  const box = document.getElementById(id);
+  box.querySelectorAll("button").forEach(b => b.onclick = () => {
+    box.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    fn(b.dataset.v); loadMarket();
+  });
+}
+segInit("mk-kind", v => mkKind = v);
+segInit("mk-sort", v => mkSort = v);
+
+async function loadMarket() {
+  const list = document.getElementById("lots");
+  try {
+    const data = mkSort === "mine"
+      ? await api("/api/market/my")
+      : await api(`/api/market?kind=${mkKind}&sort=${mkSort}`);
+    let lots = data.lots;
+    if (mkSort === "mine" && mkKind !== "all") lots = lots.filter(l => mkKind === "creature" ? l.creature : l.resource);
+    document.getElementById("mk-hint").textContent = mkSort === "mine"
+      ? `> ЛОТОВ ${data.lots.length}/${data.max_lots}`
+      : `> КОМИССИЯ ${RULES.fee_pct}% СГОРАЕТ · ПРОДАЖА С ${RULES.unlock_days}-ГО ДНЯ`;
+    list.innerHTML = lots.length ? "" : `<p class="hint">${mkSort === "mine" ? "У ТЕБЯ НЕТ ЛОТОВ" : "ЛОТОВ ПОКА НЕТ"}</p>`;
+    for (const l of lots) list.append(lotRow(l));
+  } catch (e) { toast(e.message); }
+}
+
+function lotRow(l) {
+  const row = document.createElement("div");
+  row.className = "lot";
+  const info = document.createElement("div");
+  info.className = "info";
+  if (l.creature) {
+    const c = l.creature;
+    row.style.setProperty("--r", `var(--${c.rarity})`);
+    row.innerHTML = creatureSvg(c, 48);
+    info.innerHTML = `<div class="n"></div><div class="hint">УР.${c.level} · ${c.output}/Ч${c.serial_no ? ` · #${c.serial_no}` : ""}</div>
+      <div class="rarity">${RARITY_RU[c.rarity]}${c.traits?.shiny ? " ✦" : ""}</div>`;
+    info.querySelector(".n").textContent = c.name.toUpperCase();
+  } else {
+    const r = l.resource;
+    row.style.setProperty("--r", ELEMENT_COLOR[r.element]);
+    row.innerHTML = crystalSvg(r.element);
+    info.innerHTML = `<div class="n">${ELEMENT_NAME[r.element]} ×${r.amount}</div>
+      <div class="hint">${(l.price / r.amount).toFixed(2)} ЗА ШТ.</div>`;
+  }
+  const seller = document.createElement("div");
+  seller.className = "hint";
+  seller.textContent = l.mine ? "ТВОЙ ЛОТ" : `@${l.seller}`.toUpperCase();
+  info.append(seller);
+  const price = document.createElement("div");
+  price.className = "price"; price.textContent = `${l.price} МОНЕТ`;
+  info.append(price);
+  row.append(info);
+
+  const b = document.createElement("button");
+  if (l.mine) {
+    b.className = "alt"; b.textContent = "СНЯТЬ";
+    b.onclick = () => lotAction(l, "cancel", b);
+  } else {
+    b.textContent = "КУПИТЬ";
+    b.disabled = state && state.coins < l.price;
+    b.onclick = () => confirmBuy(l, b);
+  }
+  row.append(b);
+  return row;
+}
+
+function confirmBuy(l, btn) {
+  const what = l.creature ? l.creature.name.toUpperCase() : `${ELEMENT_NAME[l.resource.element]} ×${l.resource.amount}`;
+  const [m, body] = modalShell("var(--legendary)", "КУПИТЬ?");
+  const t = document.createElement("div");
+  t.textContent = what;
+  body.append(t);
+  body.insertAdjacentHTML("beforeend", `<div class="price" style="color: var(--legendary)">${l.price} МОНЕТ</div>
+    <div class="hint">ОСТАНЕТСЯ: ${state.coins - l.price}</div>`);
+  const go = document.createElement("button");
+  go.className = "wide"; go.textContent = "> КУПИТЬ";
+  go.onclick = async () => { m.remove(); await lotAction(l, "buy", btn); };
+  const close = document.createElement("button");
+  close.className = "wide alt"; close.textContent = "ОТМЕНА";
+  close.onclick = () => m.remove();
+  body.append(go, close);
+}
+
+async function lotAction(l, action, btn) {
+  btn.disabled = true;
+  try {
+    await api(`/api/market/${l.id}/${action}`, "POST");
+    tg?.HapticFeedback?.notificationOccurred("success");
+    toast(action === "buy" ? (l.creature ? "СУЩЕСТВО ТВОЁ!" : "РЕСУРС ЗАЧИСЛЕН") : "ЛОТ СНЯТ");
+    await load();
+    loadMarket();
+  } catch (e) { toast(e.message); btn.disabled = false; loadMarket(); }
+}
+
+function priceForm(body, minPrice, onSubmit) {
+  body.insertAdjacentHTML("beforeend", `<label class="f"><span class="hint">ЦЕНА, МОНЕТ (МИН. <b class="min">${minPrice()}</b>)</span>
+    <input type="number" inputmode="numeric" min="1" class="price-in"></label>
+    <div class="hint get"></div>`);
+  const input = body.querySelector(".price-in");
+  const get = body.querySelector(".get");
+  const go = document.createElement("button");
+  go.className = "wide"; go.textContent = "> ВЫСТАВИТЬ";
+  go.style.background = "var(--legendary)";
+  const refresh = () => {
+    const p = parseInt(input.value, 10) || 0;
+    const min = minPrice();
+    body.querySelector(".min").textContent = min;
+    const fee = Math.ceil(p * RULES.fee_pct / 100);
+    get.textContent = p ? `ТЫ ПОЛУЧИШЬ: ${p - fee} (КОМИССИЯ ${fee})` : "";
+    go.disabled = p < min;
+  };
+  input.oninput = refresh;
+  go.onclick = async () => {
+    go.disabled = true;
+    try { await onSubmit(parseInt(input.value, 10)); }
+    catch (e) { toast(e.message); go.disabled = false; }
+  };
+  refresh();
+  return go;
+}
+
+function openSellCreature(c) {
+  const [m, body] = modalShell(`var(--${c.rarity})`, "ПРОДАТЬ");
+  body.insertAdjacentHTML("beforeend", creatureSvg(c, 80));
+  const n = document.createElement("div");
+  n.textContent = `${c.name.toUpperCase()} · УР.${c.level}`;
+  body.append(n);
+  const min = () => RULES.min_creature_price[c.rarity] || 1;
+  const go = priceForm(body, min, async price => {
+    await api("/api/market/creature", "POST", { creature_id: c.id, price });
+    m.remove();
+    toast("ВЫСТАВЛЕНО НА РЫНОК");
+    if (currentTab === "collection") loadCollection();
+  });
+  body.querySelector(".price-in").value = min();
+  body.querySelector(".price-in").oninput();
+  const close = document.createElement("button");
+  close.className = "wide alt"; close.textContent = "ОТМЕНА";
+  close.onclick = () => m.remove();
+  body.append(go, close);
+}
+
+function openSellResource() {
+  const [m, body] = modalShell("var(--legendary)", "ПРОДАТЬ РЕСУРС");
+  let el = "fire";
+  const seg = document.createElement("div");
+  seg.className = "seg"; seg.style.cssText = "--n: 4; width: 100%";
+  for (const k of Object.keys(ELEMENT_NAME)) {
+    const b = document.createElement("button");
+    b.textContent = ELEMENT_NAME[k]; b.classList.toggle("on", k === el);
+    b.onclick = () => { el = k; seg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); upd(); };
+    seg.append(b);
+  }
+  body.append(seg);
+  body.insertAdjacentHTML("beforeend", `<label class="f"><span class="hint have"></span>
+    <input type="number" inputmode="numeric" min="1" class="amount-in" value="100"></label>`);
+  const amountIn = body.querySelector(".amount-in");
+  const amount = () => parseInt(amountIn.value, 10) || 0;
+  const min = () => Math.max(1, Math.ceil(amount() / RULES.resource_units_per_coin));
+  const go = priceForm(body, min, async price => {
+    await api("/api/market/resource", "POST", { element: el, amount: amount(), price });
+    m.remove();
+    toast("ВЫСТАВЛЕНО НА РЫНОК");
+    await load();
+    loadMarket();
+  });
+  const priceIn = body.querySelector(".price-in");
+  const refresh = priceIn.oninput;
+  function upd() {
+    const have = (state?.resources || {})[el] || 0;
+    body.querySelector(".have").textContent = `СКОЛЬКО (ЕСТЬ ${have})`;
+    refresh();
+    if (amount() > have || amount() <= 0) go.disabled = true;
+  }
+  amountIn.oninput = upd;
+  priceIn.oninput = upd;
+  priceIn.value = min();
+  upd();
+  const close = document.createElement("button");
+  close.className = "wide alt"; close.textContent = "ОТМЕНА";
+  close.onclick = () => m.remove();
+  body.append(go, close);
+}
+
+document.getElementById("incubate-btn").onclick = incubate;
+let currentTab = "nest";
+function openTab(name) {
+  currentTab = name;
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x.dataset.tab === name));
+  for (const t of ["nest", "field", "collection", "market"])
+    document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== name);
+  if (name === "collection") loadCollection();
+  if (name === "field") loadFarm();
+  if (name === "market") loadMarket();
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => openTab(b.dataset.tab));
+document.getElementById("collect-btn").onclick = collectAll;
+
+document.getElementById("buy-egg-btn").onclick = e => gemAction("/api/eggs/buy", e.target);
+document.getElementById("sell-res-btn").onclick = openSellResource;
+loadRules();
+load();
+</script>
+</body>
+</html>
