@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GramAnimals — админка</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { --bg:#07060f; --panel:#0e0c1d; --line:#3a3560; --text:#e6e4ff; --hint:#8f8bbf; --cyan:#00f0ff; --pink:#ff3df2; --lime:#b6ff3d; --red:#ff3d6e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,sans-serif; padding:12px 12px 40px; }
+  h1 { font-size:18px; margin:0 0 10px; color:var(--cyan); }
+  h2 { font-size:13px; margin:18px 0 8px; color:var(--pink); text-transform:uppercase; letter-spacing:.06em; }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-width:0; }
+  .card b { display:block; font-size:18px; color:var(--lime); overflow-wrap:anywhere; }
+  .card span, .hint { color:var(--hint); font-size:12px; }
+  input, button { font:inherit; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--text); padding:9px 10px; }
+  input { width:100%; }
+  button { cursor:pointer; border-color:var(--cyan); color:var(--cyan); }
+  button:disabled { opacity:.4; }
+  button.red { border-color:var(--red); color:var(--red); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0; }
+  .row > * { flex:1 1 auto; }
+  .p { display:flex; justify-content:space-between; gap:8px; padding:9px 10px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .p:hover { background:#15122b; }
+  .p .n { min-width:0; overflow-wrap:anywhere; }
+  .p .m { text-align:right; white-space:nowrap; color:var(--hint); font-size:12px; }
+  .ban { color:var(--red); }
+  .flag { border-left:3px solid var(--red); padding:6px 10px; margin:6px 0; background:var(--panel); }
+  #detail { position:fixed; inset:0; background:var(--bg); overflow-y:auto; padding:12px 12px 40px; display:none; }
+  #toast { position:fixed; left:12px; right:12px; bottom:16px; background:var(--panel); border:1px solid var(--pink); padding:10px; border-radius:8px; display:none; z-index:5; }
+</style>
+</head>
+<body>
+<h1>GramAnimals — админка</h1>
+<div id="err" class="hint"></div>
+<div id="stats" class="grid"></div>
+<h2>Пометки антибота</h2>
+<div id="flags"></div>
+<h2>Игроки</h2>
+<input id="q" placeholder="Поиск: id или имя" oninput="renderPlayers()">
+<div id="players"></div>
+
+<div id="detail"></div>
+<div id="toast"></div>
+
+<script>
+const tg = window.Telegram?.WebApp; tg?.ready?.(); tg?.expand?.();
+let API = new URLSearchParams(location.search).get("api") || "";
+try { if (API) sessionStorage.setItem("gram_api", API); else API = sessionStorage.getItem("gram_api") || ""; } catch (e) {}
+API = API.replace(/\/+$/, "");
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ELNAME = { fire: "огонь", water: "вода", earth: "земля", air: "воздух" };
+let data = null, cur = null;
+
+async function api(path, method = "GET", body = null) {
+  const headers = { "X-Init-Data": tg?.initData || "", "Bypass-Tunnel-Reminder": "1", "X-Pinggy-No-Screen": "true" };
+  if (body) headers["Content-Type"] = "application/json";
+  const r = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "Ошибка " + r.status);
+  return j;
+}
+function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; setTimeout(() => el.style.display = "none", 2600); }
+const when = s => s ? new Date(s).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+
+async function load() {
+  try { data = await api("/api/admin/overview"); $("err").textContent = ""; }
+  catch (e) { $("err").textContent = e.message; return; }
+  const s = data.stats;
+  const cards = [
+    ["Игроков", s.users, `+${s.new_24h} за сутки`], ["Активны", s.active_24h, `${s.active_7d} за неделю`],
+    ["Существ", s.creatures, `лотов: ${s.open_lots}`], ["Монет у игроков", s.coins_total, `продаж/сутки: ${s.sales_24h}`],
+    ["Заблокировано", s.banned, ""], ["Пометок", s.open_flags, `Stars: ${s.stars_total}`],
+  ];
+  $("stats").innerHTML = cards.map(c => `<div class="card"><span>${c[0]}</span><b>${esc(c[1])}</b><span>${esc(c[2])}</span></div>`).join("");
+  $("flags").innerHTML = data.flags.length ? data.flags.map(f =>
+    `<div class="flag" onclick="openUser(${f.user_id})"><b>${f.user_id}</b> ${esc(f.username ? "@" + f.username : "")} ${f.banned ? '<span class="ban">заблокирован</span>' : ""}<br><span class="hint">${esc(f.kind)}: ${esc(typeof f.detail === "string" ? f.detail : JSON.stringify(f.detail))}</span></div>`).join("")
+    : '<div class="hint">Пометок нет</div>';
+  renderPlayers();
+}
+function renderPlayers() {
+  if (!data) return;
+  const q = $("q").value.trim().toLowerCase();
+  const list = data.players.filter(p => !q || String(p.id).includes(q) || (p.username || "").toLowerCase().includes(q) || (p.first_name || "").toLowerCase().includes(q));
+  $("players").innerHTML = list.map(p =>
+    `<div class="p" onclick="openUser(${p.id})"><div class="n">${esc(p.first_name || "")} ${p.username ? "@" + esc(p.username) : ""} <span class="hint">${p.id}</span> ${p.banned ? '<span class="ban">⛔</span>' : ""}</div><div class="m">${p.coins} монет · ${p.gems} ◆<br>зверей ${p.creatures} · ${when(p.last_seen_at)}</div></div>`).join("") || '<div class="hint">Никого</div>';
+}
+
+async function openUser(id) {
+  try { cur = await api("/api/admin/user/" + id); } catch (e) { toast(e.message); return; }
+  drawUser();
+}
+function drawUser() {
+  const u = cur, d = $("detail"); d.style.display = "block"; d.scrollTop = 0;
+  const res = Object.entries(ELNAME).map(([k, n]) => `${n}: ${u.resources[k] || 0}`).join(" · ");
+  const pets = u.pets.map(p => `${esc(p.name)} ур.${p.level}${p.serial_no ? " #" + p.serial_no : ""}`).join("<br>") || "нет";
+  d.innerHTML = `
+    <button onclick="closeUser()">← Назад</button>
+    <h1 style="margin-top:10px">${u.id} ${u.username ? "@" + esc(u.username) : ""}</h1>
+    <div class="${u.banned ? "ban" : "hint"}">${u.banned ? "⛔ заблокирован: " + esc(u.ban_reason || "—") : "активен"}</div>
+    <div class="grid" style="margin-top:8px">
+      <div class="card"><span>Монеты</span><b>${u.coins}</b></div><div class="card"><span>Самоцветы</span><b>${u.gems}</b></div>
+      <div class="card"><span>Существ</span><b>${u.creatures}</b></div><div class="card"><span>Пригласил</span><b>${u.invited}</b></div>
+    </div>
+    <p class="hint">Ресурсы — ${res}<br>В игре с ${when(u.created_at)}, заходил ${when(u.last_seen_at)}, IP ${esc(u.last_ip || "—")}<br>
+    Пригласил его: ${u.referrer_id || "—"} · продал ${u.sold}, купил ${u.bought} · Stars ${u.stars} · пометок ${u.flags}</p>
+    <h2>Выдать</h2>
+    <input id="amt" type="number" inputmode="numeric" placeholder="Количество">
+    <div class="row"><button onclick="go('coins')">+ монеты</button><button onclick="go('gems')">+ самоцветы</button></div>
+    <div class="row">${Object.entries(ELNAME).map(([k, n]) => `<button onclick="go('res','${k}')">${n}</button>`).join("")}<button onclick="go('res','all')">все ресурсы</button></div>
+    <div class="hint">Радужное существо:</div>
+    <div class="row">${[["лиса","Лиса"],["аксолотль","Аксолотль"],["дракон","Дракон"],["медуза","Медуза"]].map(([k, n]) => `<button onclick="go('rainbow','${k}')">${n}</button>`).join("")}</div>
+    <h2>Блокировка</h2>
+    <input id="reason" placeholder="Причина (для блокировки)">
+    <div class="row">${u.banned ? `<button onclick="go('unban')">Разблокировать</button>` : `<button class="red" id="banbtn" onclick="banTap()">Заблокировать</button>`}</div>
+    <h2>Существа (до 60)</h2><div class="hint">${pets}</div>`;
+}
+let armed = false;
+function banTap() {
+  const b = $("banbtn");
+  if (!armed) { armed = true; b.textContent = "Точно? Нажми ещё раз"; return; }
+  armed = false; go("ban", $("reason").value);
+}
+function closeUser() { $("detail").style.display = "none"; armed = false; load(); }
+async function go(action, arg = "") {
+  const amount = parseInt($("amt")?.value || "0", 10) || 0;
+  try {
+    cur = await api("/api/admin/action", "POST", { user_id: cur.id, action, amount, arg });
+    toast("Готово"); drawUser();
+  } catch (e) { toast(e.message); }
+}
+load();
+</script>
+</body>
+</html>
